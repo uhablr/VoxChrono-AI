@@ -13,12 +13,12 @@
 
 <body>
 
-     <!-- Main container -->
+    <!-- Main container -->
     <div class="main-wrapper">
         <!-- Header -->
         <div class="header-meta">
             <div class="status-group">
-                <span>Standby</span>
+                <span id="status-text">Standby</span>
             </div>
             <span class="ai-chip">Neural AI</span>
         </div>
@@ -29,21 +29,21 @@
         <div class="timer-section">
             <div class="ring-loader"></div>
             <div class="timer-numbers">
-                <span>00:00:00</span>
+                <span id="timer">00:00:00</span>
             </div>
         </div>
 
         <!-- Command buttons -->
         <div class="commands-panel">
-            <div class="cmd-box">
+            <div class="cmd-box" id="box-go">
                 <i class="fa-solid fa-play cmd-icon"></i>
                 <span class="cmd-name">GO</span>
             </div>
-            <div class="cmd-box">
+            <div class="cmd-box" id="box-stop">
                 <i class="fa-solid fa-pause cmd-icon"></i>
                 <span class="cmd-name">STOP</span>
             </div>
-            <div class="cmd-box">
+            <div class="cmd-box" id="box-back">
                 <i class="fa-solid fa-rotate-left cmd-icon"></i>
                 <span class="cmd-name">BACK</span>
             </div>
@@ -53,6 +53,8 @@
         <button class="power-btn">INITIALIZE SYSTEM</button>
     </div>
 
+    <!-- Core stopwatch logic -->
+    <script src="script.js"></script>
 </body>
 
 </html>
