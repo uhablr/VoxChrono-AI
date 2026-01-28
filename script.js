@@ -1,9 +1,13 @@
-// Stopwatch Core State
+// Stopwatch Core State & AI Variables
 let timerInterval = null;
 let startTime = 0;
 let elapsedBefore = 0;
 let isRunning = false;
 window.lastBeepedSecond = -1;
+
+let recognizer;
+// Build dynamic path for the AI model files
+const BASE_PATH = window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '/') + "my_model/";
 
 // Audio Context for programmatic digital feedback
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -15,6 +19,7 @@ const statusDot = document.getElementById("status-dot");
 const ring = document.getElementById("ring");
 const activateBtn = document.getElementById("activate-btn");
 
+// Boxes for visual feedback (Only UI, no click events)
 const btnGo = document.getElementById("box-go");
 const btnStop = document.getElementById("box-stop");
 const btnBack = document.getElementById("box-back");
@@ -28,7 +33,6 @@ function playDigitalSound(type) {
     oscillator.connect(gainNode);
     gainNode.connect(audioCtx.destination);
 
-    // Frequency: 1000Hz for clock ticks, 1400Hz for button actions
     oscillator.frequency.setValueAtTime(type === 'tick' ? 1000 : 1400, audioCtx.currentTime);
     gainNode.gain.setValueAtTime(0.02, audioCtx.currentTime);
     gainNode.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.1);
@@ -37,42 +41,68 @@ function playDigitalSound(type) {
     oscillator.stop(audioCtx.currentTime + 0.1);
 }
 
-// Initializes Voice Control System with UX-friendly delays
+// Handles AI Voice Commands
+function handleVoiceCommand(cmd) {
+    const command = cmd.toLowerCase().trim();
+    if (command === "go") {
+        startTimer();
+    } else if (command === "stop") {
+        stopTimer();
+    } else if (command === "back") {
+        resetTimer();
+    }
+}
+
+// Initializes AI Model 
 async function initVoiceSystem() {
     if (audioCtx.state === 'suspended') await audioCtx.resume();
 
     activateBtn.disabled = true;
-    statusText.innerText = "Connecting...";
+    statusText.innerText = "Connecting AI...";
 
-    // Clear any previous error states
+   // Clear any previous error states
     statusDot.style.background = "";
     statusDot.style.boxShadow = "";
     statusDot.className = "dot";
 
-    // Visual simulation of system initialization
-    setTimeout(async () => {
-        try {
-            await navigator.mediaDevices.getUserMedia({ audio: true });
-            statusText.innerText = "Microphone Ready!";
+    try {
+        // Request Mic
+        await navigator.mediaDevices.getUserMedia({ audio: true });
+        
+        // Load AI Model
+        recognizer = speechCommands.create("BROWSER_FFT", undefined, BASE_PATH + "model.json", BASE_PATH + "metadata.json");
+        await recognizer.ensureModelLoaded();
+
+        statusText.innerText = "Microphone Ready!";
+
+        // Start listening
+        recognizer.listen(result => {
+            const idx = result.scores.indexOf(Math.max(...result.scores));
+            handleVoiceCommand(recognizer.wordLabels()[idx]);
+        }, { 
+            probabilityThreshold: 0.85, 
+            overlapFactor: 0.5 
+        });
+
+        // Visual simulation of system initialization
+        setTimeout(() => {
+            activateBtn.style.opacity = "0";
+            activateBtn.style.transition = "opacity 0.5s ease";
 
             setTimeout(() => {
-                activateBtn.style.opacity = "0";
-                activateBtn.style.transition = "opacity 0.5s ease";
+                activateBtn.style.display = "none";
+                statusText.innerText = "System Active";
+                statusDot.className = "dot dot-reset";
+                playDigitalSound('action');
+            }, 500);
+        }, 1200);
 
-                setTimeout(() => {
-                    activateBtn.style.display = "none";
-                    statusText.innerText = "System Active";
-                    statusDot.className = "dot dot-reset";
-                    playDigitalSound('action'); // Confirmation chime
-                }, 500);
-            }, 1200);
-
-        } catch (e) {
-            statusText.innerText = "Mic Error";
-            statusDot.style.background = "#ff4d4d";
-            activateBtn.disabled = false;
-        }
-    }, 1200);
+    } catch (e) {
+        statusText.innerText = "Mic Error";
+        statusDot.style.background = "#ff4d4d";
+        activateBtn.disabled = false;
+        console.error("Initialization failed:", e);
+    }
 }
 
 // Renders elapsed time and manages synchronized ticking audio
@@ -144,14 +174,13 @@ function updateUI(state) {
     }
 }
 
-// Control Logic Functions
+// Control Logic
 function startTimer() {
     if (isRunning) return;
     isRunning = true;
     startTime = Date.now();
     updateUI("running");
     playDigitalSound('action');
-
     timerInterval = setInterval(() => {
         const elapsed = Date.now() - startTime + elapsedBefore;
         renderTime(elapsed);
@@ -177,12 +206,9 @@ function resetTimer() {
     playDigitalSound('action');
 }
 
-// Event Listeners
-btnGo.addEventListener("click", startTimer);
-btnStop.addEventListener("click", stopTimer);
-btnBack.addEventListener("click", resetTimer);
+// Global Activation Button
 activateBtn.addEventListener("click", initVoiceSystem);
 
-// App Bootstrapping
+// Bootstrapping
 renderTime(0);
 updateUI("initial");

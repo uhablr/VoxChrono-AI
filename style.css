@@ -145,6 +145,7 @@ body {
 .cmd-box {
     padding: 15px 5px;
     border-radius: 15px;
+    cursor: default;
     background: rgba(255, 255, 255, 0.02);
     border: 1px solid rgba(255, 255, 255, 0.05);
     transition: 0.3s;
